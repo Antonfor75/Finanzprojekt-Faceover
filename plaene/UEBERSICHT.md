@@ -9,6 +9,12 @@ Alle Pläne für Web-App, Handy-App „Mein Cashflow“ und Chefansicht liegen i
 ## Offen
 
 
+- [Play-Store-Vorbereitung](2026-10-23-play-store-vorbereitung.md) (Web + Handy-App): Der Plan deckt die Punkte 3, 4, 6 und 8 der Play-Store-Prüfung ab, ohne bestehende Funktionen zu ändern.
+  - **Datenschutz:** Die Datenschutzerklärung bekommt einen Abschnitt zur Handy-App, dazu kommt die öffentliche Seite `/konto-loeschen`.
+  - **Konto löschen:** Die Handy-App kann das Konto selbst löschen, über einen neuen Endpunkt `/api/account/delete`. In den Einstellungen gibt es einen Abschnitt „Rechtliches“.
+  - **Modell-Labor:** Es erscheint erst nach 7 Tipps auf „Web-Stand“.
+  - **KI-Modell:** Qwen kommt über Google Play als zwei On-Demand-Pakete und wird auf dem Gerät zusammengesetzt.
+  - **Formulare:** Die Antworten für die Play-Console-Formulare stehen in `docs/play-store/`.
 - [Handy-App: offene Bons im Hintergrund](2026-10-08-handyapp-offene-bons.md) (Cashflow-AndroidApp): Die Qwen-Auswertung läuft weiter, auch wenn man die Scan-Ansicht verlässt. Fertige Bons bleiben als „offen“ gespeichert und lassen sich über eine Startseiten-Kachel freigeben, ignorieren oder verwerfen. Außerdem wird das KI-Protokoll repariert.
 
 ## Halb ausgeführt
