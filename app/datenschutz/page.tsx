@@ -48,6 +48,12 @@ export default function DatenschutzPage() {
                     liegt nur so lange in der Datenbank, wie der Bon offen ist: Beim Speichern oder Verwerfen
                     wird es gelöscht. Gespeichert bleiben nur die Ausgabe und die Artikel.
                 </p>
+                <p>
+                    In der Handy-App wird ein Bon bei bestehender Internetverbindung ebenfalls über diesen
+                    Dienst ausgewertet; dabei wird das Bild nur durchgereicht und nirgends gespeichert. Ohne
+                    Verbindung, ohne Freischaltung oder wenn das Tageskontingent aufgebraucht ist, liest die
+                    App den Bon ausschließlich auf dem Gerät.
+                </p>
                 <h3>Technische Daten beim Aufruf</h3>
                 <p>
                     Beim Aufruf der Seite verarbeitet der Hosting-Anbieter technisch notwendige Daten
