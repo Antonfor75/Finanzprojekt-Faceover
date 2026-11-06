@@ -10,6 +10,17 @@
 
 **Spec:** Entwurf aus der Sitzung vom 2026-11-06, hier unter „Entscheidungen“ festgehalten.
 
+## Stand 2026-11-06
+
+Aufgaben 1–5 sind umgesetzt und geprüft, Aufgabe 6 (Ausliefern, Test am Handy) steht aus. Abweichungen vom Plan:
+
+- **Kein Kontingent-Zähler.** Google liefert den Restbestand nicht über die API, ein eigener Zähler wäre nur geschätzt. Die Anzeige zeigt deshalb Modell und Grund (z. B. „Kontingent leer bis 09:00 Uhr“), keine Zahl.
+- **Nur Bilder, keine PDFs.** Die offenen Bons führen immer Seitenbilder (auch geteilte PDFs werden zu Bildern gerendert). Mehr als 4 Seiten liest Qwen lokal, statt dass still gekürzt wird.
+- **Gemini-Anfragen laufen nacheinander** (eine Status-Zeile, kein Ansturm aufs Kontingent). Wer wartet, entscheidet neu, wenn der Vorgänger „Kontingent leer“ meldet.
+- **Zusätzliche Merker** aus dem Review: „nicht angemeldet“ (30 Minuten oder bis zur nächsten Anmeldung) und „Web-Adresse fehlt in dieser App-Version“. Abbrechen eines Gemini-Bons stoppt das Qwen eines anderen Bons nicht mehr.
+- **Neues Modul M15** `utils/receiptOnline/` in der Architektur-Prüfung.
+- Bewusst offen gelassen: kurzer Erreichbarkeits-Check vor dem Upload (ein „online“-Funkloch kann bis zu 90 s dauern), Limit je Nutzer auf der Route, ein 429 durch Minutenlimit sperrt Gemini bis zum Tagesreset.
+
 ## Entscheidungen
 
 | Punkt | Entscheidung | Von |
