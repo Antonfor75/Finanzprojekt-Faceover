@@ -65,6 +65,11 @@ export async function handleReceiptScan(input: { authHeader: string | null; body
     } catch (err) {
         if (err instanceof GeminiError) {
             const status = err.kind === 'quota' ? 429 : err.kind === 'config' ? 503 : 502
+            // Konfigurationsfehler nennen Umgebungsvariablen (GEMINI_API_KEY): die gehören nicht in die Antwort an die App.
+            if (err.kind === 'config') {
+                console.error('[receipt-scan] Konfiguration:', err.message)
+                return fail(status, 'config', 'Die Online-Auswertung ist gerade nicht verfügbar.')
+            }
             return fail(status, err.kind, err.message)
         }
         console.error('[receipt-scan] Auswertung:', err)

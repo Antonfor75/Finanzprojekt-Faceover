@@ -37,9 +37,11 @@ async function getUser(jwt: string) {
 }
 
 export async function POST(request: NextRequest) {
-    const body = await request.json().catch(() => null)
+    const authHeader = request.headers.get('authorization')
+    // Erst anmelden, dann parsen: anonyme Aufrufer sollen keine bis zu 4,5 MB Body verarbeiten lassen.
+    const body = /^Bearer\s+\S+$/i.test(authHeader ?? '') ? await request.json().catch(() => null) : null
     const { status, json } = await handleReceiptScan(
-        { authHeader: request.headers.get('authorization'), body },
+        { authHeader, body },
         { getUser, analyze: analyzeReceipt },
     )
     return NextResponse.json(json, { status, headers: corsHeaders(request) })

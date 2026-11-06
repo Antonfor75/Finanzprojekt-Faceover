@@ -73,13 +73,28 @@ describe('POST /api/receipt-scan (handleReceiptScan)', () => {
 
     it.each([
         ['quota', 429],
-        ['config', 503],
         ['failed', 502],
-    ] as const)('GeminiError %s → %i', async (kind, status) => {
+    ] as const)('GeminiError %s → %i mit der Meldung des Dienstes', async (kind, status) => {
         const d = deps({ analyze: vi.fn(async () => { throw new GeminiError('Meldung', kind) }) as never })
         const r = await call({ files: [FILE] }, d)
         expect(r.status).toBe(status)
         expect(r.json).toMatchObject({ ok: false, kind, message: 'Meldung' })
+    })
+
+    it('GeminiError config → 503 mit allgemeiner Meldung (kein Name einer Umgebungsvariable nach außen)', async () => {
+        const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+        const d = deps({ analyze: vi.fn(async () => { throw new GeminiError('GEMINI_API_KEY fehlt', 'config') }) as never })
+        const r = await call({ files: [FILE] }, d)
+        expect(r.status).toBe(503)
+        expect(JSON.stringify(r.json)).not.toContain('GEMINI_API_KEY')
+        expect(r.json).toMatchObject({ ok: false, kind: 'config' })
+        spy.mockRestore()
+    })
+
+    it('getUser wirft → 401; receipt_scan als Text "true" zählt nicht als freigeschaltet', async () => {
+        expect((await call({ files: [FILE] }, deps({ getUser: vi.fn(async () => { throw new Error('Auth down') }) }))).status).toBe(401)
+        const d = deps({ getUser: vi.fn(async () => ({ app_metadata: { receipt_scan: 'true' } })) })
+        expect((await call({ files: [FILE] }, d)).status).toBe(403)
     })
 
     it('unbekannter Fehler → 502 mit allgemeiner Meldung', async () => {
