@@ -1,4 +1,4 @@
-import { integer, pgTable, serial, text, numeric, timestamp, boolean, uuid, unique, index, jsonb } from 'drizzle-orm/pg-core';
+import { bigint, integer, pgTable, primaryKey, serial, text, numeric, timestamp, boolean, uuid, unique, index, jsonb } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 
 export const expensesTable = pgTable('expenses', {
@@ -278,6 +278,63 @@ export const sharedPurchasesTable = pgTable('shared_purchases', {
 }, (t) => [
     index('shared_purchases_creator_idx').on(t.creator_id),
     index('shared_purchases_partner_idx').on(t.partner_id),
+]);
+
+// Rechnungen per Mail (drizzle/0015): nur Verweise auf Mails, nie Mailinhalt. RLS an, bewusst OHNE Policies —
+// Zugriff nur über die Service-Rolle in den Routen.
+export const mailConnectionTable = pgTable('mail_connection', {
+    user_id: uuid('user_id').primaryKey(),
+    imap_host: text('imap_host').notNull(),
+    imap_port: integer('imap_port').notNull(),
+    username: text('username').notNull(),
+    password_enc: text('password_enc').notNull(), // verschlüsselt
+    enabled: boolean('enabled').notNull().default(true),
+    last_scan_at: timestamp('last_scan_at', { withTimezone: true }),
+    last_error: text('last_error'),
+    created_at: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updated_at: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const mailScanStateTable = pgTable('mail_scan_state', {
+    user_id: uuid('user_id').notNull(),
+    folder: text('folder').notNull(),
+    uidvalidity: text('uidvalidity').notNull(), // Text, weil imapflow es als bigint liefert
+    last_uid: bigint('last_uid', { mode: 'number' }).notNull(),
+    updated_at: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+    primaryKey({ name: 'mail_scan_state_pkey', columns: [t.user_id, t.folder] }),
+]);
+
+export const mailInboxTable = pgTable('mail_inbox', {
+    id: uuid('id').primaryKey().defaultRandom(),
+    user_id: uuid('user_id').notNull(),
+    message_id: text('message_id').notNull(),
+    folder: text('folder').notNull(),
+    uid: bigint('uid', { mode: 'number' }).notNull(),
+    uidvalidity: text('uidvalidity').notNull(),
+    from_address: text('from_address').notNull(),
+    from_name: text('from_name'),
+    subject: text('subject'),
+    received_at: timestamp('received_at', { withTimezone: true }).notNull(),
+    has_pdf: boolean('has_pdf').notNull(),
+    matched_rule: text('matched_rule').notNull(), // 'absender' | 'pdf' | 'betreff'
+    status: text('status').notNull().default('offen'), // 'offen' | 'abgeschlossen' | 'zu_gross' | 'nicht_gefunden'
+    fetch_attempts: integer('fetch_attempts').notNull().default(0),
+    created_at: timestamp('created_at', { withTimezone: true }).defaultNow(),
+    completed_at: timestamp('completed_at', { withTimezone: true }),
+}, (t) => [
+    unique('mail_inbox_user_message_unique').on(t.user_id, t.message_id),
+    index('mail_inbox_user_status_idx').on(t.user_id, t.status),
+]);
+
+export const mailSendersTable = pgTable('mail_senders', {
+    user_id: uuid('user_id').notNull(),
+    pattern: text('pattern').notNull(),
+    label: text('label'),
+    source: text('source').notNull(), // 'start' | 'qwen' | 'nutzer'
+    created_at: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+    primaryKey({ name: 'mail_senders_pkey', columns: [t.user_id, t.pattern] }),
 ]);
 
 // public.users table removed. Using auth.users instead.
