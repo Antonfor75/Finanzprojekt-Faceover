@@ -44,7 +44,20 @@ async function check(db) {
                (select count(*) from pg_policies p where p.schemaname = 'public' and p.tablename = c.relname)::int as policies
         from pg_class c where c.relnamespace = 'public'::regnamespace and c.relname = any(${tables})`
     console.log('\nTabellen:', rls)
-    return rls.length === tables.length && rls.every(r => r.rls && r.policies === 0)
+    // Die Tabellen sind nur für die Service-Rolle gedacht: anon und authenticated dürfen nichts.
+    const grants = await db`
+        select r.role, t.tbl, p.priv, has_table_privilege(r.role, 'public.' || t.tbl, p.priv) as granted
+        from unnest(array['anon', 'authenticated']) as r(role)
+        cross join unnest(${tables}::text[]) as t(tbl)
+        cross join unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE']) as p(priv)`
+    const leaks = grants.filter(g => g.granted)
+    if (leaks.length) {
+        console.error('\nFEHLER: Diese Rechte dürfen nicht vergeben sein:')
+        for (const g of leaks) console.error(`  ${g.role} hat ${g.priv} auf ${g.tbl}`)
+    } else {
+        console.log('Rechte: anon und authenticated haben keinen Zugriff auf die vier Tabellen.')
+    }
+    return rls.length === tables.length && rls.every(r => r.rls && r.policies === 0) && leaks.length === 0
 }
 
 class Rollback extends Error {}

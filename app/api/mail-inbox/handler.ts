@@ -1,6 +1,7 @@
 import { fetchMail } from '@/lib/mailImport/fetchMail'
 import { scanMailbox } from '@/lib/mailImport/scan'
-import type { InboxStore, MailboxPort } from '@/lib/mailImport/types'
+import { MailboxAuthError, type InboxStore, type MailboxPort } from '@/lib/mailImport/types'
+import { encryptSecret } from '@/utils/mailImport/crypto'
 import { hasMailImport, isMailImportOn } from '@/utils/mailImport/access'
 import { validateSenderPattern } from '@/utils/mailImport/rules'
 
@@ -17,6 +18,9 @@ export type MailErrorKind =
 export const OPEN_LIMIT = 50
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const MAX_LABEL = 80
+// Nur Gmail ist erlaubt (Spezifikation): kein frei wählbarer Host.
+const GMAIL_HOST = 'imap.gmail.com'
+const GMAIL_PORT = 993
 
 type Deps = {
     getUser: (jwt: string) => Promise<{ id: string; app_metadata?: Record<string, unknown> | null } | null>
@@ -103,9 +107,28 @@ export async function handleMailInbox(
                 await store.addSender(user.id, pattern, label, 'qwen')
                 return ok({ pattern })
             }
-            default:
-                // 'connect' kommt mit Task 9.
-                return fail('bad_request')
+            case 'connect': {
+                const b = input.body as { host?: unknown; port?: unknown; username?: unknown; password?: unknown } | null
+                if (
+                    b?.host !== GMAIL_HOST || b.port !== GMAIL_PORT
+                    || typeof b.username !== 'string' || !b.username.trim()
+                    || typeof b.password !== 'string' || !b.password
+                ) return fail('bad_request')
+                const creds = { host: GMAIL_HOST, port: GMAIL_PORT, username: b.username.trim(), password: b.password }
+                // Erst prüfen, ob die Anmeldung klappt; nur dann wird verschlüsselt und gespeichert.
+                try {
+                    const session = await port.open(creds)
+                    await session.close().catch(() => {})
+                } catch (error) {
+                    if (error instanceof MailboxAuthError) return fail('mailbox_auth')
+                    throw error
+                }
+                await store.saveConnection({
+                    userId: user.id, host: creds.host, port: creds.port, username: creds.username,
+                    passwordEnc: encryptSecret(creds.password), enabled: true,
+                })
+                return ok()
+            }
         }
     } catch (error) {
         console.error('mail-inbox failed', { userId: user.id, action, error: error instanceof Error ? error.name : 'unknown' })

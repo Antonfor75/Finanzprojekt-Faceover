@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createFakeStore } from '@/lib/mailImport/fakeStore'
-import { encryptSecret } from '@/utils/mailImport/crypto'
+import { decryptSecret, encryptSecret } from '@/utils/mailImport/crypto'
 import { MailboxAuthError, type MailboxPort } from '@/lib/mailImport/types'
 import { handleMailInbox, type MailAction } from './handler'
 
@@ -175,9 +175,86 @@ describe('handleMailInbox', () => {
         expect(store.senders).toEqual([{ userId: UID, pattern: '@superselect.de', label: 'Super', source: 'qwen' }])
     })
 
-    it('connect ist hier noch nicht umgesetzt → 400', async () => {
-        const { call } = setup()
-        expect((await call('connect', {})).status).toBe(400)
+    describe('connect', () => {
+        const KEY = '0'.repeat(63) + '1'
+        const PW = 'abcd efgh ijkl mnop'
+        const good = { host: 'imap.gmail.com', port: 993, username: 'me@gmail.com', password: PW }
+        const okPort = () => {
+            const close = vi.fn(async () => {})
+            const open = vi.fn(async () => ({ close }))
+            return { port: { open } as unknown as MailboxPort, open, close }
+        }
+        let prevKey: string | undefined
+        beforeEach(() => { prevKey = process.env.MAIL_SECRET_KEY; process.env.MAIL_SECRET_KEY = KEY })
+        afterEach(() => { if (prevKey === undefined) delete process.env.MAIL_SECRET_KEY; else process.env.MAIL_SECRET_KEY = prevKey })
+
+        it('fremder Host → 400, nichts geöffnet, nichts gespeichert', async () => {
+            const { port, open } = okPort()
+            const { call, store } = setup({ port })
+            const r = await call('connect', { ...good, host: 'imap.web.de' })
+            expect(r.status).toBe(400)
+            expect(open).not.toHaveBeenCalled()
+            expect(store.connections.size).toBe(0)
+        })
+
+        it.each([
+            ['Port 143', { port: 143 }],
+            ['Port als Text', { port: '993' }],
+            ['Benutzername fehlt', { username: '' }],
+            ['Passwort fehlt', { password: undefined }],
+            ['Passwort kein Text', { password: 5 }],
+        ])('%s → 400', async (_n, over) => {
+            const { port } = okPort()
+            const { call, store } = setup({ port })
+            expect((await call('connect', { ...good, ...over })).status).toBe(400)
+            expect(store.connections.size).toBe(0)
+        })
+
+        it('Body fehlt → 400', async () => {
+            const { call } = setup()
+            expect((await call('connect', null)).status).toBe(400)
+        })
+
+        it('gültig: Anmeldung geprüft, geschlossen, verschlüsselt gespeichert, Klartext nirgends', async () => {
+            const { port, open, close } = okPort()
+            const { call, store } = setup({ port })
+            const spies = (['log', 'error', 'warn', 'info'] as const).map(k => vi.spyOn(console, k).mockImplementation(() => {}))
+            const r = await call('connect', good)
+            expect(r.status).toBe(200)
+            expect(r.json).toEqual({ ok: true })
+            expect(open).toHaveBeenCalledWith(good)
+            expect(close).toHaveBeenCalledTimes(1)
+            const saved = store.connections.get(UID)!
+            expect(saved).toMatchObject({ userId: UID, host: 'imap.gmail.com', port: 993, username: 'me@gmail.com', enabled: true })
+            expect(saved.passwordEnc).toMatch(/^[0-9a-f]+:[0-9a-f]+:[0-9a-f]+$/)
+            expect(decryptSecret(saved.passwordEnc)).toBe(PW)
+            expect(JSON.stringify(saved)).not.toContain(PW)
+            expect(JSON.stringify(r.json)).not.toContain(PW)
+            expect(JSON.stringify(spies.map(s => s.mock.calls))).not.toContain(PW)
+            spies.forEach(s => s.mockRestore())
+        })
+
+        it('Anmeldung scheitert → 502 mailbox_auth, nichts gespeichert, Passwort nicht im Log', async () => {
+            const { call, store } = setup()
+            const spies = (['log', 'error', 'warn', 'info'] as const).map(k => vi.spyOn(console, k).mockImplementation(() => {}))
+            const r = await call('connect', good)
+            expect(r.status).toBe(502)
+            expect(r.json).toMatchObject({ ok: false, kind: 'mailbox_auth' })
+            expect(store.connections.size).toBe(0)
+            expect(JSON.stringify(spies.map(s => s.mock.calls))).not.toContain(PW)
+            spies.forEach(s => s.mockRestore())
+        })
+
+        it('anderer Verbindungsfehler → 500 failed, nichts gespeichert, kein Fehlertext', async () => {
+            const port = { open: vi.fn(async () => { throw new Error(`timeout ${PW}`) }) } as unknown as MailboxPort
+            const { call, store } = setup({ port })
+            const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+            const r = await call('connect', good)
+            expect(r.status).toBe(500)
+            expect(store.connections.size).toBe(0)
+            expect(JSON.stringify(spy.mock.calls)).not.toContain(PW)
+            spy.mockRestore()
+        })
     })
 
     it('Store-Fehler → 500 failed ohne Fehlertext', async () => {
