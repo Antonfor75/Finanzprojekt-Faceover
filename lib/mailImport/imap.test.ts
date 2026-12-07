@@ -143,6 +143,20 @@ describe('readSource', () => {
         expect(fake.calls.find(c => c.name === 'search')!.args[0]).toEqual({ header: { 'message-id': '<a@b>' } })
         expect(fake.calls.find(c => c.name === 'fetchOne')!.args[0]).toBe('9')
     })
+    it('abweichende uidValidity + gm:-ID: Suche über emailId, dann fetchOne des Treffers', async () => {
+        const fake = makeFake({ searchResult: [9], sources: { '9': Buffer.from('gm') } })
+        const s = await open(fake)
+        const r = await s.readSource('F', { uid: 5, uidValidity: '1', messageId: 'gm:1789' })
+        expect(r?.toString()).toBe('gm')
+        expect(fake.calls.find(c => c.name === 'search')!.args[0]).toEqual({ emailId: '1789' })
+        expect(fake.calls.find(c => c.name === 'fetchOne')!.args[0]).toBe('9')
+    })
+    it('abweichende uidValidity + uid:-ID: null ohne Suche', async () => {
+        const fake = makeFake({ searchResult: [9] })
+        const s = await open(fake)
+        expect(await s.readSource('F', { uid: 5, uidValidity: '1', messageId: 'uid:1:5' })).toBeNull()
+        expect(fake.calls.some(c => c.name === 'search')).toBe(false)
+    })
     it('kein Treffer: null', async () => {
         const fake = makeFake({ searchResult: [] })
         const s = await open(fake)

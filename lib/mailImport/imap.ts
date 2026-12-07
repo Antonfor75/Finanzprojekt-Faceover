@@ -1,5 +1,5 @@
 import { ImapFlow } from 'imapflow'
-import { hasPdfPart, normalizeAddress, type BodyStructureNode } from './rules'
+import { hasPdfPart, normalizeAddress, type BodyStructureNode } from '@/utils/mailImport/rules'
 import {
     MailboxAuthError, MailboxStructureError,
     type FolderBatch, type HeaderInfo, type MailboxPort, type MailboxSession,
@@ -120,9 +120,13 @@ class ImapSession implements MailboxSession {
         return withLock(this.client, folder, async () => {
             let uid: number | null = ref.uid
             if (currentUidValidity(this.client) !== ref.uidValidity) {
-                // UIDs gelten nicht mehr; Ersatz-IDs (gm:/uid:) lassen sich nicht über den Header suchen.
-                if (ref.messageId.startsWith('gm:') || ref.messageId.startsWith('uid:')) return null
-                const hits = (await this.client.search({ header: { 'message-id': ref.messageId } }, { uid: true })) || []
+                // UIDs gelten nicht mehr: Gmail-ID (X-GM-MSGID) bzw. Message-ID-Header suchen.
+                // Ersatz-IDs der Form uid:... lassen sich nicht wiederfinden.
+                let criteria: Record<string, unknown>
+                if (ref.messageId.startsWith('gm:')) criteria = { emailId: ref.messageId.slice(3) }
+                else if (ref.messageId.startsWith('uid:')) return null
+                else criteria = { header: { 'message-id': ref.messageId } }
+                const hits = (await this.client.search(criteria, { uid: true })) || []
                 uid = hits.length > 0 ? hits[0] : null
             }
             if (uid === null) return null
