@@ -46,7 +46,7 @@ export function createFakeStore(): InboxStore & {
         },
         async listOpen(userId, limit) {
             return markers.filter(m => m.userId === userId && m.status === 'offen')
-                .sort((a, b) => b.receivedAt.getTime() - a.receivedAt.getTime()).slice(0, limit)
+                .sort((a, b) => a.receivedAt.getTime() - b.receivedAt.getTime()).slice(0, limit)
         },
         async getMarker(userId, id) { return markers.find(m => m.userId === userId && m.id === id) ?? null },
         async setStatus(userId, id, status) {

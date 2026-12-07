@@ -70,6 +70,19 @@ describe('handleMailInbox', () => {
         expect(Object.keys(items[0]).sort()).toEqual(['fromAddress', 'fromName', 'hasPdf', 'id', 'receivedAt', 'subject'])
     })
 
+    it('open: bei 51 offenen Merkern kommen die 50 ältesten, aufsteigend', async () => {
+        const { call, store } = setup()
+        for (let i = 0; i < 51; i++) {
+            await store.upsertMarker(marker({ messageId: `<m${i}>`, receivedAt: new Date(Date.UTC(2026, 0, 1 + ((i * 7) % 51))) }))
+        }
+        const items = ((await call('open')).json as { items: { receivedAt: string }[] }).items
+        expect(items).toHaveLength(50)
+        const days = items.map(i => new Date(i.receivedAt).getUTCDate() + new Date(i.receivedAt).getUTCMonth() * 31)
+        expect(days).toEqual([...days].sort((a, b) => a - b))
+        // der neueste (letzter Tag) fehlt
+        expect(items.at(-1)!.receivedAt).toBe(new Date(Date.UTC(2026, 0, 50)).toISOString())
+    })
+
     it('complete mit fremder ID → 404; zweimal complete → beide 200', async () => {
         const { call, store } = setup()
         await store.upsertMarker(marker({ userId: 'other' }))

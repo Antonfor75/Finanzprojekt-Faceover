@@ -72,9 +72,9 @@ export async function handleMailInbox(
                 return r.ok ? ok({ skipped: r.skipped, newMarkers: r.newMarkers, done: r.done }) : fail(r.kind)
             }
             case 'open': {
+                // listOpen liefert die ältesten zuerst: so verhungern alte Rechnungen nicht, wenn neue Mails nachkommen.
                 const rows = await store.listOpen(user.id, OPEN_LIMIT)
                 const items = rows
-                    .sort((a, b) => a.receivedAt.getTime() - b.receivedAt.getTime())
                     .map(m => ({
                         id: m.id, fromAddress: m.fromAddress, fromName: m.fromName, subject: m.subject,
                         receivedAt: m.receivedAt.toISOString(), hasPdf: m.hasPdf,

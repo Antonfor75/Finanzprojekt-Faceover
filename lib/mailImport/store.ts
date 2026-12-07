@@ -91,7 +91,7 @@ export function createInboxStore(): InboxStore {
         },
         async listOpen(userId, limit) {
             const { data, error } = await db.from('mail_inbox').select('*').eq('user_id', userId)
-                .eq('status', 'offen').order('received_at', { ascending: false }).limit(limit)
+                .eq('status', 'offen').order('received_at', { ascending: true }).limit(limit)
             if (error) fail('listOpen', error)
             return (data ?? []).map(r => toInboxRow(r as InboxDbRow))
         },
