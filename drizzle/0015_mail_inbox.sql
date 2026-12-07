@@ -77,3 +77,7 @@ ALTER TABLE "mail_scan_state" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "mail_inbox" ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
 ALTER TABLE "mail_senders" ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+-- Zweites Schloss neben RLS: Supabase gibt neuen public-Tabellen per Standardrechten Zugriff für anon und
+-- authenticated. Hier nehmen wir ihn weg; die Service-Rolle (Besitzer-Rechte) bleibt unberührt.
+REVOKE ALL ON "mail_connection", "mail_scan_state", "mail_inbox", "mail_senders" FROM anon, authenticated;

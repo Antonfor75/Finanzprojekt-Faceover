@@ -52,6 +52,23 @@ describe('RLS ohne Policies', () => {
     })
 })
 
+describe('Tabellenrechte', () => {
+    for (const table of ['mail_inbox', 'mail_connection']) {
+        dbTest(`authenticated hat ohne Grant keinen Zugriff auf ${table} (42501)`, async (tx) => {
+            await loadMigration(tx, 'drizzle/0015_mail_inbox.sql')
+            const uid = await makeUser(tx)
+            await asUser(tx, uid)
+            let code = ''
+            try {
+                await tx.savepoint(async (sp) => { await sp.unsafe(`select count(*) from ${table}`) })
+            } catch (e) {
+                code = (e as { code?: string }).code ?? ''
+            }
+            expect(code).toBe('42501')
+        })
+    }
+})
+
 describe('mail_inbox', () => {
     dbTest('message_id ist je Nutzer eindeutig', async (tx) => {
         await load(tx)

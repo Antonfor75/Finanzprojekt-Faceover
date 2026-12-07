@@ -63,6 +63,10 @@ describe('wipeUserRows', () => {
         expect(idx('account_transactions')).toBeLessThan(idx('accounts'))
     })
 
+    it('räumt auch die Mail-Tabellen (Rechnungen per Mail) ab', () => {
+        for (const t of ['mail_inbox', 'mail_scan_state', 'mail_senders', 'mail_connection']) expect(USER_TABLES).toContain(t)
+    })
+
     it('überspringt fehlende Tabellen (42P01)', async () => {
         const { client, calls } = fakeClient({ table: 'budget_logs', code: '42P01' })
         await wipeUserRows(client, 'user-1')
