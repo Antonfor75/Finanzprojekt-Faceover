@@ -1,14 +1,19 @@
 import { scanMailbox } from '@/lib/mailImport/scan'
 import type { InboxStore, MailboxPort } from '@/lib/mailImport/types'
-import { isMailImportOn } from '@/utils/mailImport/access'
+import { hasMailImport, isMailImportOn } from '@/utils/mailImport/access'
 
 export const RETENTION_DAYS = 90
-/** maxDuration der Route ist 60 s; danach keinen weiteren Nutzer mehr beginnen (der nächste Tag macht weiter). */
-export const CRON_START_BUDGET_MS = 50_000
+/**
+ * maxDuration der Route ist 60 s und ein Scan dauert bis zu SCAN_BUDGET_MS (40 s):
+ * nach 20 s keinen weiteren Nutzer mehr beginnen (der nächste Tag macht weiter).
+ */
+export const CRON_START_BUDGET_MS = 20_000
 
 type Deps = {
     store: InboxStore
     port: MailboxPort
+    /** Liefert den Auth-Nutzer (für die Freischaltung in app_metadata) oder null, wenn es ihn nicht gibt. */
+    getUser: (userId: string) => Promise<{ app_metadata?: Record<string, unknown> | null } | null>
     env?: Record<string, string | undefined>
     now?: () => number
 }
@@ -27,6 +32,8 @@ export async function runDailyMailScan(deps: Deps): Promise<DailyScanResult> {
     for (const userId of userIds) {
         if (now() - startedAt > CRON_START_BUDGET_MS) break
         try {
+            // Freischaltung frisch prüfen: nach "--off" darf der Cron nicht mehr ins Postfach.
+            if (!hasMailImport(await deps.getUser(userId))) continue
             const r = await scanMailbox(userId, { store, port, now, force: true })
             if (r.ok) {
                 result.users++

@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { createInboxStore } from '@/lib/mailImport/store'
 import { createImapPort } from '@/lib/mailImport/imap'
+import { supabaseAdmin } from '@/utils/supabase/admin'
 import { runDailyMailScan } from './cron'
 
 /**
@@ -9,6 +10,7 @@ import { runDailyMailScan } from './cron'
  * Die Antwort enthält nur Zahlen.
  */
 export const dynamic = 'force-dynamic'
+export const runtime = 'nodejs'
 export const maxDuration = 60
 
 export async function GET(request: NextRequest) {
@@ -16,6 +18,19 @@ export async function GET(request: NextRequest) {
     if (!secret || request.headers.get('authorization') !== `Bearer ${secret}`) {
         return NextResponse.json({ error: 'Nicht erlaubt.' }, { status: 401 })
     }
-    const result = await runDailyMailScan({ store: createInboxStore(), port: createImapPort() })
-    return NextResponse.json(result)
+    try {
+        const result = await runDailyMailScan({
+            store: createInboxStore(),
+            port: createImapPort(),
+            getUser: async id => {
+                const { data, error } = await supabaseAdmin.auth.admin.getUserById(id)
+                if (error) throw new Error('getUserById failed')
+                return data.user
+            },
+        })
+        return NextResponse.json(result)
+    } catch (error) {
+        console.error('mail-scan cron failed', error instanceof Error ? error.name : 'unknown')
+        return NextResponse.json({ error: 'Fehler.' }, { status: 500 })
+    }
 }
