@@ -48,6 +48,12 @@ export default function DatenschutzPage() {
                     liegt nur so lange in der Datenbank, wie der Bon offen ist: Beim Speichern oder Verwerfen
                     wird es gelöscht. Gespeichert bleiben nur die Ausgabe und die Artikel.
                 </p>
+                <p>
+                    In der Handy-App wird ein Bon bei bestehender Internetverbindung ebenfalls über diesen
+                    Dienst ausgewertet; dabei wird das Bild nur durchgereicht und nirgends gespeichert. Ohne
+                    Verbindung, ohne Freischaltung oder wenn das Tageskontingent aufgebraucht ist, liest die
+                    App den Bon ausschließlich auf dem Gerät.
+                </p>
                 <h3>Technische Daten beim Aufruf</h3>
                 <p>
                     Beim Aufruf der Seite verarbeitet der Hosting-Anbieter technisch notwendige Daten
@@ -110,8 +116,12 @@ export default function DatenschutzPage() {
                 <h2>7. Speicherdauer</h2>
                 <p>
                     Deine Kontodaten und Einträge werden gespeichert, solange dein Konto besteht. Löschst du
-                    dein Konto (Einstellungen → „Konto löschen“), werden alle zugehörigen Daten unverzüglich
-                    entfernt. Server-Logs des Hosters werden nach kurzer Zeit automatisch gelöscht.
+                    dein Konto (Einstellungen → „Konto löschen“), wird es sofort gesperrt und du wirst überall
+                    abgemeldet. Deine Daten bleiben noch 30 Tage gespeichert, damit sich ein versehentliches
+                    Löschen beheben lässt, und werden danach automatisch und endgültig gelöscht; offene
+                    Kassenbons samt Fotos entfernen wir sofort. Wünschst du die sofortige endgültige Löschung,
+                    schreib uns an die Adresse in Abschnitt 8. Server-Logs des Hosters werden nach kurzer Zeit
+                    automatisch gelöscht.
                 </p>
             </section>
 
