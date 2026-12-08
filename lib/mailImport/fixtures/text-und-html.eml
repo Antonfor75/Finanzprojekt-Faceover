@@ -1,0 +1,17 @@
+From: Muster Shop <rechnung@shop.example>
+To: kunde@example.org
+Subject: Rechnung mit Text und HTML
+Message-ID: <alt-1@shop.example>
+Date: Mon, 02 Nov 2026 10:00:00 +0100
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="b1"
+
+--b1
+Content-Type: text/plain; charset=utf-8
+
+TEXTTEIL Betrag 9,99 EUR
+--b1
+Content-Type: text/html; charset=utf-8
+
+<p>HTMLTEIL Betrag 9,99 EUR</p>
+--b1--

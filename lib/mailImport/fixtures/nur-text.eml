@@ -1,0 +1,13 @@
+From: Muster Shop <rechnung@shop.example>
+To: kunde@example.org
+Subject: Ihre Rechnung 4711
+Message-ID: <text-1@shop.example>
+Date: Mon, 02 Nov 2026 10:00:00 +0100
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Hallo,
+
+anbei Ihre Rechnung ueber 12,34 EUR.
+
+Viele Gruesse

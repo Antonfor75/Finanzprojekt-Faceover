@@ -93,6 +93,11 @@ export async function createUser(email: string, password: string) {
 // Muss identisch zu USER_TABLES in der Chefansicht-App bleiben
 // (supabase/functions/chef-admin/index.ts) — Web und App loeschen dasselbe.
 const USER_TABLES = [
+    // Rechnungen per Mail (0015): nur Verweise, keine Fremdschlüssel; das gespeicherte Postfach-Passwort muss mit dem Konto weg.
+    'mail_inbox',
+    'mail_scan_state',
+    'mail_senders',
+    'mail_connection',
     'pending_receipts',
     'receipt_items',
     'product_aliases',

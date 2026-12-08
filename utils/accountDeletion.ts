@@ -1,6 +1,11 @@
 // Alle Tabellen mit Nutzerdaten, Kinder vor Eltern (Fremdschlüssel). Muss zur
 // Liste USER_TABLES in der chef-admin Edge Function passen.
 export const USER_TABLES = [
+    // Rechnungen per Mail (0015): nur Verweise, keine Fremdschlüssel; das gespeicherte Postfach-Passwort muss mit dem Konto weg.
+    'mail_inbox',
+    'mail_scan_state',
+    'mail_senders',
+    'mail_connection',
     'pending_receipts',
     'receipt_items',
     'product_aliases',

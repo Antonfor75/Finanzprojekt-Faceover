@@ -1,0 +1,9 @@
+From: Muster Shop <rechnung@shop.example>
+To: kunde@example.org
+Subject: Ihre Rechnung 4712
+Message-ID: <html-1@shop.example>
+Date: Mon, 02 Nov 2026 10:00:00 +0100
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<html><body><p>Hallo,</p><p>Gesamtbetrag <b>56,78 EUR</b></p><br>Danke</body></html>
