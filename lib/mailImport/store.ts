@@ -49,6 +49,10 @@ export function createInboxStore(): InboxStore {
                 .update({ last_scan_at: at.toISOString(), last_error: err }).eq('user_id', userId)
             if (error) fail('markScan', error)
         },
+        async markScanError(userId, err) {
+            const { error } = await db.from('mail_connection').update({ last_error: err }).eq('user_id', userId)
+            if (error) fail('markScanError', error)
+        },
         async listUsersWithConnection() {
             const { data, error } = await db.from('mail_connection').select('user_id').eq('enabled', true)
             if (error) fail('listUsersWithConnection', error)

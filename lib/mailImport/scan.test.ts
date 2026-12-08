@@ -209,6 +209,28 @@ describe('scanMailbox', () => {
         expect(SCAN_COOLDOWN_MS).toBe(600_000)
     })
 
+    it('Fehler setzt last_scan_at nicht: sofortiger Scan nach Neu-Verbinden wird nicht von der Sperre übersprungen', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {})
+        const before = new Date(NOW - 60 * 60_000)
+        const store = await setup(before)
+        const bad = makePort({}, { openError: new MailboxAuthError('x') })
+        expect(await scanMailbox(USER, { store, port: bad.port, now: () => NOW })).toEqual({ ok: false, kind: 'mailbox_auth' })
+        expect(store.connections.get(USER)?.lastScanAt).toEqual(before)
+        const good = makePort({})
+        const r = await scanMailbox(USER, { store, port: good.port, now: () => NOW + 60_000 })
+        expect(r).toMatchObject({ ok: true, skipped: false })
+        expect(good.open).toHaveBeenCalledTimes(1)
+    })
+
+    it('Fehler lässt last_scan_at auch nach abgelaufener Sperre unverändert (Rewind-Anker driftet nicht)', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {})
+        const before = new Date(NOW - 11 * 60_000)
+        const store = await setup(before)
+        const bad = makePort({}, { openError: new MailboxAuthError('x') })
+        await scanMailbox(USER, { store, port: bad.port, now: () => NOW })
+        expect(store.connections.get(USER)?.lastScanAt).toEqual(before)
+    })
+
     it('Auth-Fehler: mailbox_auth, fester Text, keine Fehlermeldung im Log', async () => {
         const store = await setup()
         const spy = vi.spyOn(console, 'error').mockImplementation(() => {})

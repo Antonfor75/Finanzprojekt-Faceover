@@ -75,7 +75,7 @@ export async function scanMailbox(userId: string, deps: Deps): Promise<ScanResul
             : error instanceof MailboxStructureError ? ['failed', 'Gmail-Ordner „Alle Nachrichten“ nicht gefunden'] as const
             : ['failed', 'Postfach-Scan fehlgeschlagen'] as const
         console.error('mail scan failed', { userId, kind })
-        try { await store.markScan(userId, new Date(now()), text) } catch { /* Fehler beim Fehlervermerk nicht weiterreichen */ }
+        try { await store.markScanError(userId, text) } catch { /* Fehler beim Fehlervermerk nicht weiterreichen */ }
         return { ok: false, kind }
     } finally {
         if (session) {

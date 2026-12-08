@@ -36,7 +36,10 @@ export type InboxRow = {
 export interface InboxStore {
     getConnection(userId: string): Promise<ConnectionRow | null>
     saveConnection(row: Omit<ConnectionRow, 'lastScanAt'>): Promise<void>
+    /** Erfolgreicher Scan: setzt last_scan_at und last_error. */
     markScan(userId: string, at: Date, error: string | null): Promise<void>
+    /** Fehlgeschlagener Scan: setzt nur last_error, last_scan_at bleibt (Sperre und 7-Tage-Anker unberührt). */
+    markScanError(userId: string, error: string): Promise<void>
     listUsersWithConnection(): Promise<string[]>
     getState(userId: string, folder: string): Promise<{ uidValidity: string; lastUid: number } | null>
     setState(userId: string, folder: string, uidValidity: string, lastUid: number): Promise<void>

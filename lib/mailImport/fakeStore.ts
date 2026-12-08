@@ -5,13 +5,13 @@ export function createFakeStore(): InboxStore & {
     connections: Map<string, ConnectionRow>
     markers: InboxRow[]
     senders: { userId: string; pattern: string; label: string | null; source: string }[]
-    scans: { userId: string; at: Date; error: string | null }[]
+    scans: { userId: string; at: Date | null; error: string | null }[]
     states: Map<string, { uidValidity: string; lastUid: number }>
 } {
     const connections = new Map<string, ConnectionRow>()
     const markers: InboxRow[] = []
     const senders: { userId: string; pattern: string; label: string | null; source: string }[] = []
-    const scans: { userId: string; at: Date; error: string | null }[] = []
+    const scans: { userId: string; at: Date | null; error: string | null }[] = []
     const states = new Map<string, { uidValidity: string; lastUid: number }>()
     const completedAt = new Map<string, Date>()
     let seq = 0
@@ -28,6 +28,9 @@ export function createFakeStore(): InboxStore & {
             scans.push({ userId, at, error })
             const c = connections.get(userId)
             if (c) connections.set(userId, { ...c, lastScanAt: at })
+        },
+        async markScanError(userId, error) {
+            scans.push({ userId, at: null, error })
         },
         async listUsersWithConnection() {
             return [...connections.values()].filter(c => c.enabled).map(c => c.userId)
