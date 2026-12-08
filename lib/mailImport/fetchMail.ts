@@ -2,12 +2,16 @@ import { simpleParser } from 'mailparser'
 import { decryptSecret } from '@/utils/mailImport/crypto'
 import { MailboxAuthError, type InboxStore, type MailboxPort, type MailboxSession } from './types'
 
+/** Obergrenze für Text + Base64 aller Anhänge zusammen (Vercel-Antwortgrenze ca. 4,5 MB). */
 export const MAX_ATTACHMENT_BASE64 = 4_000_000
+export const MAX_TEXT_CHARS = 200_000
 export const ALLOWED_ATTACHMENT_TYPES = ['application/pdf', 'image/png', 'image/jpeg', 'text/plain'] as const
 
 export type MailPayload = {
     id: string; messageId: string; fromAddress: string; fromName: string | null; subject: string; receivedAt: string
     text: string
+    /** true, wenn der Text auf MAX_TEXT_CHARS gekürzt wurde */
+    textTruncated?: true
     attachments: { filename: string; mimeType: string; base64: string }[]
     droppedAttachments: string[]
 }
@@ -18,7 +22,7 @@ export type FetchResult =
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
 
-function htmlToText(html: string): string {
+export function htmlToText(html: string): string {
     return html
         .replace(/<(style|script|head)[\s\S]*?<\/\1>/gi, '')
         .replace(/<br\s*\/?>/gi, '\n')
@@ -27,7 +31,7 @@ function htmlToText(html: string): string {
         .replace(/&(#\d+|#x[0-9a-f]+|[a-z]+);/gi, (m, e: string) => {
             if (e[0] === '#') {
                 const code = e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)
-                return Number.isFinite(code) ? String.fromCodePoint(code) : m
+                return Number.isInteger(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : m
             }
             return ENTITIES[e.toLowerCase()] ?? m
         })
@@ -38,10 +42,16 @@ function htmlToText(html: string): string {
 
 export async function parseMailSource(
     source: Buffer,
-): Promise<Pick<MailPayload, 'text' | 'attachments' | 'droppedAttachments'>> {
+): Promise<Pick<MailPayload, 'text' | 'textTruncated' | 'attachments' | 'droppedAttachments'>> {
     const parsed = await simpleParser(source)
     let text = (parsed.text ?? '').trim()
     if (!text && typeof parsed.html === 'string') text = htmlToText(parsed.html)
+
+    let textTruncated: true | undefined
+    if (text.length > MAX_TEXT_CHARS) {
+        text = text.slice(0, MAX_TEXT_CHARS)
+        textTruncated = true
+    }
 
     const attachments: MailPayload['attachments'] = []
     const droppedAttachments: string[] = []
@@ -54,7 +64,7 @@ export async function parseMailSource(
             droppedAttachments.push(filename)
         }
     }
-    return { text, attachments, droppedAttachments }
+    return { text, ...(textTruncated ? { textTruncated } : {}), attachments, droppedAttachments }
 }
 
 export async function fetchMail(
@@ -81,7 +91,7 @@ export async function fetchMail(
         }
 
         const parsed = await parseMailSource(source)
-        const base64Size = parsed.attachments.reduce((sum, a) => sum + a.base64.length, 0)
+        const base64Size = parsed.text.length + parsed.attachments.reduce((sum, a) => sum + a.base64.length, 0)
         if (base64Size > MAX_ATTACHMENT_BASE64) {
             await store.setStatus(userId, id, 'zu_gross')
             return { ok: false, kind: 'too_large' }

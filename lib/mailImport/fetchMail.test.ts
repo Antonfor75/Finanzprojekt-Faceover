@@ -3,7 +3,7 @@ import { join } from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { encryptSecret } from '@/utils/mailImport/crypto'
 import { createFakeStore } from './fakeStore'
-import { fetchMail, MAX_ATTACHMENT_BASE64, parseMailSource } from './fetchMail'
+import { fetchMail, htmlToText, MAX_ATTACHMENT_BASE64, MAX_TEXT_CHARS, parseMailSource } from './fetchMail'
 import { MailboxAuthError, type MailboxPort } from './types'
 
 const USER = 'user-1'
@@ -48,6 +48,31 @@ describe('parseMailSource', () => {
     it('Mail ohne Message-ID lässt sich zerlegen', async () => {
         const r = await parseMailSource(fixture('ohne-message-id.eml'))
         expect(r.text).toContain('Keine Message-ID')
+    })
+})
+
+describe('Textgrenze', () => {
+    const plain = (body: string) =>
+        Buffer.from(['From: a@example.org', 'Subject: x', 'MIME-Version: 1.0', 'Content-Type: text/plain', '', body].join('\r\n'))
+    const line = 'x'.repeat(99) + '\r\n'
+
+    it('kappt zu langen Text auf MAX_TEXT_CHARS und setzt textTruncated', async () => {
+        expect(MAX_TEXT_CHARS).toBe(200_000)
+        const r = await parseMailSource(plain(line.repeat(3000))) // ca. 300k Zeichen
+        expect(r.text.length).toBe(MAX_TEXT_CHARS)
+        expect(r.textTruncated).toBe(true)
+    })
+
+    it('kurzer Text bleibt unverändert, ohne Flag', async () => {
+        const r = await parseMailSource(plain('kurz'))
+        expect(r.text).toBe('kurz')
+        expect(r.textTruncated).toBeUndefined()
+    })
+})
+
+describe('htmlToText', () => {
+    it('ungültige numerische Entities lösen keinen RangeError aus', () => {
+        expect(htmlToText('<p>a &#99999999; b &#x110000; c &#65;</p>')).toBe('a &#99999999; b &#x110000; c A')
     })
 })
 
@@ -108,6 +133,20 @@ describe('fetchMail', () => {
         const s = await setup(eml)
         const r = await fetchMail(USER, s.id, s)
         expect(r).toEqual({ ok: false, kind: 'too_large' })
+        expect(s.store.markers[0].status).toBe('zu_gross')
+    })
+
+    it('Text und Anhänge zusammen über 4_000_000 Zeichen: too_large', async () => {
+        const big = Buffer.alloc(2_880_000, 1) // Base64 3_840_000, allein noch erlaubt
+        const text = ('x'.repeat(99) + '\r\n').repeat(2500) // gekappt auf 200_000
+        const head = [
+            'From: a@example.org', 'Subject: x', 'MIME-Version: 1.0', 'Content-Type: multipart/mixed; boundary="b"', '',
+            '--b', 'Content-Type: text/plain', '', text, '--b', 'Content-Type: application/pdf; name="g.pdf"',
+            'Content-Disposition: attachment; filename="g.pdf"', 'Content-Transfer-Encoding: base64', '', '',
+        ].join('\r\n')
+        const eml = Buffer.concat([Buffer.from(head), Buffer.from(big.toString('base64')), Buffer.from('\r\n--b--\r\n')])
+        const s = await setup(eml)
+        expect(await fetchMail(USER, s.id, s)).toEqual({ ok: false, kind: 'too_large' })
         expect(s.store.markers[0].status).toBe('zu_gross')
     })
 
