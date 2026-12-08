@@ -37,7 +37,7 @@ type FetchedMessage = {
 const SPECIAL_USE_ALL = '\\All'
 const SPECIAL_USE_JUNK = '\\Junk'
 
-const defaultFactory =(c: MailCredentials): ImapClientLike =>
+const defaultFactory = (c: MailCredentials): ImapClientLike =>
     new ImapFlow({
         host: c.host, port: c.port, secure: true,
         auth: { user: c.username, pass: c.password },

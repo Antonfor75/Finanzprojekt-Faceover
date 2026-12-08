@@ -50,6 +50,13 @@ describe('hasPdfPart', () => {
     })
 })
 
+describe('senderMatches', () => {
+    it('leere Domain im Muster oder in der Adresse trifft nie', () => {
+        expect(senderMatches('x@', '@')).toBe(false)
+        expect(senderMatches('a@b.de', '@')).toBe(false)
+    })
+})
+
 describe('normalizeAddress / validateSenderPattern', () => {
     it('normalisiert', () => {
         expect(normalizeAddress(' Info@Superselect.de ')).toBe('info@superselect.de')
@@ -59,10 +66,15 @@ describe('normalizeAddress / validateSenderPattern', () => {
         expect(validateSenderPattern('@gmail.com')).toBeNull()
         expect(validateSenderPattern('superselect.de')).toBeNull()
         expect(validateSenderPattern('')).toBeNull()
+        expect(validateSenderPattern('@com')).toBeNull()
+        expect(validateSenderPattern('@mail.gmail.com')).toBeNull()
+        expect(validateSenderPattern('@x.web.de')).toBeNull()
         expect(validateSenderPattern('a'.repeat(250) + '@x.de')).toBeNull()
     })
     it('erlaubt', () => {
         expect(validateSenderPattern('max@gmail.com')).toBe('max@gmail.com')
         expect(validateSenderPattern('@superselect.de')).toBe('@superselect.de')
+        expect(validateSenderPattern('@notgmail.com')).toBe('@notgmail.com')
+        expect(validateSenderPattern('max@mail.gmail.com')).toBe('max@mail.gmail.com')
     })
 })

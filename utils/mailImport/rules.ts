@@ -42,6 +42,7 @@ export function senderMatches(address: string, pattern: string): boolean {
         if (at < 0) return false
         const domain = a.slice(at + 1)
         const want = p.slice(1)
+        if (!want || !domain) return false
         return domain === want || domain.endsWith('.' + want)
     }
     return a === p
@@ -50,8 +51,12 @@ export function senderMatches(address: string, pattern: string): boolean {
 export function validateSenderPattern(raw: string): string | null {
     const p = normalizeAddress(raw ?? '')
     if (!p || p.length > 254 || !p.includes('@')) return null
-    if (p.startsWith('@') && FREEMAIL_DOMAINS.includes(p.slice(1))) return null
-    if (p === '@') return null
+    if (p.startsWith('@')) {
+        const domain = p.slice(1)
+        if (!domain.includes('.') || domain.startsWith('.') || domain.endsWith('.')) return null
+        // Freemail-Domain samt Subdomains ablehnen, aber nicht "@notgmail.com".
+        if (FREEMAIL_DOMAINS.some(f => domain === f || domain.endsWith('.' + f))) return null
+    }
     return p
 }
 

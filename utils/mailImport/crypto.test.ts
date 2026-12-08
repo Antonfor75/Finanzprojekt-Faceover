@@ -28,13 +28,19 @@ describe('mailImport/crypto', () => {
         expect(() => decryptSecret(`${iv}:${bad}:${data}`)).toThrow()
     })
 
+    it('gekürzter Auth-Tag (nicht 16 Byte) wird abgelehnt', () => {
+        const [iv, tag, data] = encryptSecret('x').split(':')
+        expect(tag).toHaveLength(32)
+        expect(() => decryptSecret(`${iv}:${tag.slice(0, 24)}:${data}`)).toThrow()
+    })
+
     it('fehlender Schlüssel nennt MAIL_SECRET_KEY', () => {
         delete process.env.MAIL_SECRET_KEY
         expect(() => encryptSecret('x')).toThrow(/MAIL_SECRET_KEY/)
     })
 
     it('31-Byte-Schlüssel wirft ohne den Schlüsselwert zu nennen', () => {
-        const kurz = 'b'.repeat(62)
+        const kurz = Buffer.alloc(31, 7).toString('base64') // genau 31 Byte
         process.env.MAIL_SECRET_KEY = kurz
         let msg = ''
         try { encryptSecret('x') } catch (e) { msg = (e as Error).message }
